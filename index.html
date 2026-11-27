@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="用于太鼓谱面格式转换、段位道场制作和谱面图预览的在线工具。支持 TJA、Malody 和 osu!taiko 谱面的批量转换与打包。"
+    />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f4f6fa" />
+    <title>太鼓谱面工具</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./src/app.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <section class="modes" aria-labelledby="app-title">
+        <h1 id="app-title">
+          <span class="drum-mark" aria-hidden="true"></span>太鼓谱面工具
+        </h1>
+        <fieldset class="mode-switch">
+          <legend class="sr-only">选择工具</legend>
+          <label class="mode">
+            <input type="radio" name="mode" value="convert" checked />
+            <span class="mode-icon convert-icon" aria-hidden="true"></span>
+            <span>格式转换</span>
+          </label>
+          <label class="mode">
+            <input type="radio" name="mode" value="dojo" />
+            <span class="mode-icon dojo-icon" aria-hidden="true"></span>
+            <span>段位道场</span>
+          </label>
+        </fieldset>
+      </section>
+
+      <section class="upload" aria-label="上传文件">
+        <div id="drop-zone" class="drop-zone">
+          <span class="upload-icon" aria-hidden="true"></span>
+          <h2 id="upload-title">拖放谱面或压缩包</h2>
+          <p id="upload-help">TJA、MC、OSU、ZIP、MCZ、OSZ，可同时添加音源</p>
+          <button
+            id="choose-files"
+            class="button primary"
+            type="button"
+            aria-describedby="upload-help"
+          >
+            选择文件
+          </button>
+          <input
+            id="files"
+            type="file"
+            multiple
+            hidden
+            accept=".tja,.mc,.osu,.zip,.mcz,.osz,.mp3,.wav,.flac,.ogg,.png,.jpg,.jpeg,.webp"
+          />
+          <p
+            id="import-progress"
+            class="inline-status"
+            role="status"
+            hidden
+          ></p>
+        </div>
+      </section>
+
+      <div id="workspace" hidden>
+        <details id="import-errors" class="errors" hidden>
+          <summary id="import-error-summary"></summary>
+          <ul id="import-error-list"></ul>
+        </details>
+        <div class="workspace-grid">
+          <section class="panel library" aria-labelledby="library-title">
+            <header class="panel-header">
+              <div>
+                <h2 id="library-title">已导入谱面</h2>
+                <p id="library-count" role="status"></p>
+              </div>
+              <button id="clear-files" type="button" class="button quiet">
+                清空
+              </button>
+            </header>
+            <div id="selection-toolbar" class="selection-toolbar" hidden>
+              <label><input id="select-all" type="checkbox" /> 全选</label>
+              <span id="selected-count" aria-live="polite"></span>
+            </div>
+            <ul id="chart-list" class="chart-list"></ul>
+            <p id="empty-charts" class="empty" hidden>还没有可用谱面。</p>
+          </section>
+
+          <section
+            id="settings"
+            class="panel settings"
+            aria-labelledby="settings-title"
+            hidden
+          >
+            <header class="panel-header">
+              <h2 id="settings-title">导出设置</h2>
+            </header>
+            <div id="dojo-settings" class="settings-group" hidden>
+              <label class="field">段位<select id="rank"></select></label>
+              <fieldset>
+                <legend>出场顺序</legend>
+                <div id="song-slots" class="song-slots"></div>
+              </fieldset>
+            </div>
+
+            <fieldset id="difficulty-field" class="settings-group">
+              <legend>导出难度</legend>
+              <div id="difficulties" class="targets"></div>
+            </fieldset>
+
+            <fieldset class="settings-group">
+              <legend>导出格式</legend>
+              <div id="targets" class="targets"></div>
+            </fieldset>
+
+            <div id="convert-settings" class="settings-group">
+              <label class="with-audio"
+                ><input id="with-audio" type="checkbox" /> 同时打包音源</label
+              >
+              <p id="package-hint" class="field-hint" hidden></p>
+              <label id="chart-encoding-field" class="field"
+                >TJA 编码
+                <select id="chart-encoding">
+                  <option value="source">沿用源编码</option>
+                  <option value="utf-8">UTF-8</option>
+                  <option value="utf-8-bom">UTF-8 BOM</option>
+                  <option value="shift_jis">Shift-JIS</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="dojo-encoding-field" class="settings-group" hidden>
+              <label class="field"
+                >段位 TJA 编码
+                <select id="dojo-encoding">
+                  <option value="shift_jis">Shift-JIS</option>
+                  <option value="utf-8-bom">UTF-8 BOM</option>
+                  <option value="utf-8">UTF-8</option>
+                </select>
+              </label>
+            </div>
+            <div id="conditions-settings" class="settings-group" hidden>
+              <details class="conditions">
+                <summary>合格条件 <span id="condition-count"></span></summary>
+                <div id="condition-list"></div>
+                <button id="add-condition" type="button" class="button subtle">
+                  添加条件
+                </button>
+              </details>
+            </div>
+            <p id="export-hint" class="field-hint export-hint" hidden></p>
+            <div class="export-actions">
+              <button
+                id="export"
+                class="button primary export-button"
+                type="button"
+              >
+                导出谱面
+              </button>
+              <p
+                id="export-status"
+                class="inline-status"
+                role="status"
+                hidden
+              ></p>
+              <a id="download" class="button subtle" hidden>重新下载</a>
+            </div>
+            <ul id="export-errors" class="export-errors" hidden></ul>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <dialog id="preview" aria-labelledby="preview-title">
+      <header class="preview-header">
+        <div>
+          <h2 id="preview-title"></h2>
+          <p id="preview-info"></p>
+        </div>
+        <div class="preview-actions">
+          <button id="save-preview" class="button subtle" type="button">
+            保存谱面图
+          </button>
+          <button
+            id="close-preview"
+            class="button quiet"
+            type="button"
+            autofocus
+          >
+            关闭
+          </button>
+        </div>
+      </header>
+      <p id="preview-status" class="inline-status" role="status" hidden></p>
+      <div id="preview-pages" class="preview-pages"></div>
+    </dialog>
+  </body>
+</html>

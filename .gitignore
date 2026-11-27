@@ -1,0 +1,12 @@
+/docs/
+/doc/
+/design/
+/architecture/
+/tests/
+/test/
+/fixtures/
+/test-results/
+/playwright-report/
+/.cache/
+/node_modules/
+*.local
