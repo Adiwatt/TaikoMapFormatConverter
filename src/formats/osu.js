@@ -30,6 +30,7 @@ function header(values, version, level) {
     .join('\n');
 }
 function signature(length) {
+  if (Number.isInteger(length)) return `${length}/4`;
   for (let denominator = 1; denominator <= 64; denominator++) {
     const numerator = (length * denominator) / 4;
     if (
@@ -48,6 +49,7 @@ function write(events, start, bpm) {
   const end = events.at(-1).beat;
   if (start > events[0].beat || end - start > 20000) return fail();
   const lines = ['#START'];
+  let writtenMeter = '4/4';
   let gogo = false;
   let cursor = start,
     index = 0,
@@ -73,7 +75,9 @@ function write(events, start, bpm) {
       );
     if (change) next = change.beat;
     const length = next - cursor;
-    lines.push(`#MEASURE ${signature(length)}`);
+    const actual = signature(length);
+    if (actual !== writtenMeter) lines.push(`#MEASURE ${actual}`);
+    writtenMeter = actual;
     const group = [];
     while (index < events.length && events[index].beat < next - 1e-8)
       group.push(events[index++]);

@@ -140,6 +140,7 @@ export function exportChart(chart, target, { encoding }) {
   if (target === 'tja') {
     if (
       chart.type === target &&
+      !chart.edited &&
       !chart.separateCourse &&
       encoding === 'source'
     ) {
@@ -155,7 +156,7 @@ export function exportChart(chart, target, { encoding }) {
           ? encodeEditedTja(output, chart.entry.bytes, chart.sourceEncoding)
           : tjaBytes(output, selectedEncoding);
     }
-  } else if (chart.type === target) {
+  } else if (chart.type === target && !chart.edited) {
     bytes = chart.entry.bytes;
   } else if (target === 'mc') {
     const mc = tjaToMalody(document);

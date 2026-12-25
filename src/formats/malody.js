@@ -443,6 +443,7 @@ export function convertMc(input) {
   if (!events.length) return fail();
   const end = events.at(-1).beat;
   const lines = ['#START'];
+  let writtenMeter = FOUR;
   let gogo = false,
     index = 0,
     count = 0,
@@ -488,7 +489,10 @@ export function convertMc(input) {
       }
     }
     const length = next.sub(cursor);
-    lines.push(`#MEASURE ${signature(length)}`);
+    if (length.compare(writtenMeter) !== 0) {
+      lines.push(`#MEASURE ${signature(length)}`);
+      writtenMeter = length;
+    }
     const group = [];
     while (index < events.length && events[index].beat.compare(next) < 0)
       group.push(events[index++]);

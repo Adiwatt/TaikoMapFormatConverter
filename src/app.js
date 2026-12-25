@@ -31,7 +31,7 @@ const outputCap = 360 * 1024 * 1024;
 let identity = 0;
 const nextId = () => String(++identity);
 const files = byId('files');
-const choose = byId('choose-files');
+const choose = byId('choose-label');
 const drop = byId('drop-zone');
 const workspace = byId('workspace');
 const list = byId('chart-list');
@@ -103,6 +103,7 @@ function renderChartList() {
         element('span', { className: 'chart-meta' }, [
           `${DIFFICULTIES[chart.course.difficulty]} ★${chart.course.level} · ${chart.type.toUpperCase()}`,
           chart.audio ? '' : ' · 缺少音源',
+          chart.edited ? ' · 已编辑' : '',
           element('span', {
             className: 'chart-path',
             text: ` · ${chart.label}`,
@@ -125,7 +126,14 @@ function renderChartList() {
         'aria-label': `预览 ${title} ${DIFFICULTIES[chart.course.difficulty]}`,
       });
       preview.dataset.preview = chart.id;
-      return element('li', {}, [label, preview]);
+      const edit = element('button', {
+        type: 'button',
+        className: 'button subtle',
+        text: '编辑',
+        'aria-label': `编辑 ${title} ${DIFFICULTIES[chart.course.difficulty]}`,
+      });
+      edit.dataset.edit = chart.id;
+      return element('li', {}, [label, edit, preview]);
     }),
   );
 }
@@ -330,7 +338,7 @@ function renderUpload() {
 function setBusy() {
   state.busy = true;
   const controls = [
-    choose,
+    files,
     ...modeInputs,
     ...workspace.querySelectorAll('button, input, select'),
   ];
@@ -391,7 +399,6 @@ async function importFiles(input) {
   }
 }
 
-choose.addEventListener('click', () => files.click());
 files.addEventListener('change', () => {
   importFiles([...files.files]);
   files.value = '';
@@ -443,7 +450,7 @@ byId('clear-files').addEventListener('click', () => {
   renderLibrary();
   renderSongSlots();
   renderControls();
-  choose.focus();
+  files.focus();
 });
 
 byId('select-all').addEventListener('change', ({ target }) => {
@@ -463,7 +470,39 @@ list.addEventListener('change', ({ target }) => {
   clearExport();
   renderControls();
 });
-list.addEventListener('click', ({ target }) => {
+list.addEventListener('click', async ({ target }) => {
+  const button = target.closest('[data-edit]');
+  if (button) {
+    const edit = button.dataset.edit;
+    button.disabled = true;
+    try {
+      const { openEditor } = await import('./editor.js');
+      if (!button.isConnected || state.busy) return;
+      const source = state.charts.find((chart) => chart.id === edit);
+      openEditor(
+        source,
+        (draft) => {
+          const parsed = state.parsed.find((chart) => chart.id === edit);
+          Object.assign(parsed, draft, { edited: true });
+          state.charts = matchMedia(state.parsed, state.entries);
+          state.difficulties.add(parsed.course.difficulty);
+          clearExport();
+          renderLibrary();
+          renderSongSlots();
+          renderControls();
+        },
+        (document) =>
+          matchMedia([{ ...source, document }], state.entries)[0].audio,
+      );
+    } catch (error) {
+      const progress = byId('import-progress');
+      progress.hidden = false;
+      progress.textContent = '无法打开编辑器，请刷新后重试。' + error.message;
+    } finally {
+      button.disabled = false;
+    }
+    return;
+  }
   const id = target.closest('[data-preview]')?.dataset.preview;
   const chart = state.charts.find((item) => item.id === id);
   if (chart) openPreview(chart);
@@ -639,3 +678,4 @@ exportButton.addEventListener('click', async () => {
 renderTargets();
 renderConditions();
 renderControls();
+files.disabled = false;

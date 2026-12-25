@@ -204,6 +204,7 @@ export function validateTja(input, options = {}) {
   let current = null;
   let data = '';
   let signature = [4, 4];
+  let displayMeter;
   let noteSymbols = 0,
     measureCount = 0,
     eventCount = 0;
@@ -246,6 +247,13 @@ export function validateTja(input, options = {}) {
     }
     // Header values remain literal text; an embedded URL must reach WAVE path validation intact.
     const trimmed = lines[idx].trim();
+    // A partial bar can have a shorter TJA duration than its displayed meter.
+    if (current && !data && trimmed.startsWith('//')) {
+      const hint = /^\/\/\s*@meter (\d{1,2})\/(\d{1,2})$/.exec(trimmed);
+      if (hint && +hint[1] >= 1 && +hint[1] <= 64 && +hint[2] >= 1 &&
+        +hint[2] <= 64 && +hint[1] <= 16 * +hint[2])
+        displayMeter = hint[1] + '/' + hint[2];
+    }
     if (!trimmed || trimmed.startsWith('//')) continue;
     const header = /^([A-Z][A-Z0-9]*):(.*)$/i.exec(trimmed);
     if (header) {
@@ -353,6 +361,7 @@ export function validateTja(input, options = {}) {
         pendingHeaders = {};
         data = '';
         signature = [4, 4];
+        displayMeter = undefined;
         gogo = false;
         continue;
       }
@@ -490,8 +499,10 @@ export function validateTja(input, options = {}) {
         current.measures.push({
           data,
           signature: [...signature],
+          ...(displayMeter && { displayMeter }),
           line: lineNumber,
         });
+        displayMeter = undefined;
         data = '';
       } else {
         if (++noteSymbols > TJA_LIMITS.noteSymbols) {

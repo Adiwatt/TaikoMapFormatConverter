@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#f4f6fa" />
     <title>太鼓谱面工具</title>
     <link rel="stylesheet" href="./styles.css" />
-    <script type="module" src="./src/app.js"></script>
+    <link rel="stylesheet" href="./editor.css" />
   </head>
   <body>
     <main class="shell">
@@ -39,21 +39,17 @@
           <span class="upload-icon" aria-hidden="true"></span>
           <h2 id="upload-title">拖放谱面或压缩包</h2>
           <p id="upload-help">TJA、MC、OSU、ZIP、MCZ、OSZ，可同时添加音源</p>
-          <button
-            id="choose-files"
-            class="button primary"
-            type="button"
-            aria-describedby="upload-help"
-          >
-            选择文件
-          </button>
-          <input
-            id="files"
-            type="file"
-            multiple
-            hidden
-            accept=".tja,.mc,.osu,.zip,.mcz,.osz,.mp3,.wav,.flac,.ogg,.png,.jpg,.jpeg,.webp"
-          />
+          <label id="choose-files" class="button primary">
+            <span id="choose-label">选择文件</span>
+            <input
+              id="files"
+              type="file"
+              multiple
+              disabled
+              aria-describedby="upload-help"
+              accept=".tja,.mc,.osu,.zip,.mcz,.osz,.mp3,.wav,.flac,.ogg,.png,.jpg,.jpeg,.webp"
+            />
+          </label>
           <p
             id="import-progress"
             class="inline-status"
@@ -172,6 +168,73 @@
       </div>
     </main>
 
+    <dialog id="editor" aria-labelledby="edit-title">
+      <header class="edit-header">
+        <div class="edit-title-wrap">
+          <h2 id="edit-title"></h2>
+          <p id="edit-info"></p>
+        </div>
+        <div class="edit-actions">
+          <button id="edit-undo" class="button quiet" title="撤销 Ctrl+Z">↶ 撤销</button>
+          <button id="edit-redo" class="button quiet" title="重做 Ctrl+Y">↷ 重做</button>
+          <button id="edit-close" class="button subtle">关闭</button>
+          <button id="edit-save" class="button primary" title="应用到当前列表，之后可从主页导出">保存修改</button>
+        </div>
+      </header>
+      <div class="edit-body">
+        <section class="edit-left">
+          <div class="edit-switch">
+            <strong id="edit-position"></strong>
+            <div class="edit-tabs">
+              <button id="edit-show-score" aria-pressed="true">谱面图</button>
+              <button id="edit-show-text" aria-pressed="false">TJA 原文</button>
+            </div>
+          </div>
+          <form id="edit-layout">
+            <label>每行 <input id="edit-row-beats" type="number" min="1" max="64" placeholder="自动" aria-label="每行显示拍数" title="输入 1 到 64，留空恢复自动排版"> 拍</label>
+            <button class="button subtle" type="submit">应用</button>
+            <button id="edit-break" class="button subtle" type="button">此处换行</button>
+          </form>
+          <div id="edit-score" tabindex="0" aria-label="Donscore 谱面图，点击定位，右键编辑指令">
+            <div id="edit-pages"></div>
+            <i id="edit-head"></i>
+          </div>
+          <textarea id="edit-source" aria-label="TJA 原文" spellcheck="false" wrap="off" hidden></textarea>
+        </section>
+        <section class="edit-right">
+          <div class="edit-transport">
+            <button id="edit-rewind" class="button subtle" title="回到开头" aria-label="回到开头">|◀</button>
+            <button id="edit-play" class="button primary" title="播放或暂停（空格）">▶ 播放</button>
+            <output id="edit-clock"></output>
+            <select id="edit-rate" aria-label="播放速度" title="变速不改变音高">
+              <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1× 原速</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option>
+            </select>
+            <label class="edit-sounds"><input type="checkbox" id="edit-sounds" checked>打音</label>
+            <span id="edit-audio"></span>
+          </div>
+          <canvas id="edit-wave" aria-label="音源波形，点击跳转"></canvas>
+          <div class="edit-toolbar">
+            <strong>音符轨道</strong>
+            <label>网格 <select id="edit-grid"></select></label>
+            <label>缩放 <input id="edit-zoom" type="range" min="25" max="300" step="5" value="100" title="双击恢复一小节"></label>
+          </div>
+          <div id="edit-lane-wrap">
+            <canvas tabindex="0" id="edit-lane" aria-label="音符网格，点击放置，右键编辑指令"></canvas>
+            <div id="edit-scroll"><div></div></div>
+          </div>
+          <div id="edit-tools" aria-label="音符工具"></div>
+          <div class="edit-properties">
+            <div class="edit-property-head">
+              <strong>当前位置</strong>
+              <span id="edit-beat"></span>
+            </div>
+            <div id="edit-controls"></div>
+          </div>
+          <p id="edit-status" role="status"></p>
+        </section>
+      </div>
+      <div id="edit-menu" hidden></div>
+    </dialog>
     <dialog id="preview" aria-labelledby="preview-title">
       <header class="preview-header">
         <div>
@@ -195,5 +258,26 @@
       <p id="preview-status" class="inline-status" role="status" hidden></p>
       <div id="preview-pages" class="preview-pages"></div>
     </dialog>
+    <script>
+      // Browsers block external ES modules when index.html is opened from disk.
+      function loadOffline() {
+        const script = document.createElement('script');
+        script.src = './offline.js';
+        script.onerror = () => {
+          const status = document.getElementById('import-progress');
+          status.hidden = false;
+          status.textContent = '工具加载失败，请确认项目文件完整后刷新页面。';
+        };
+        document.body.append(script);
+      }
+      if (location.protocol === 'file:') loadOffline();
+      else {
+        const entry = document.createElement('script');
+        entry.type = 'module';
+        entry.src = './src/app.js';
+        entry.onerror = loadOffline;
+        document.body.append(entry);
+      }
+    </script>
   </body>
 </html>

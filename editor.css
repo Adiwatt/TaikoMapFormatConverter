@@ -1,0 +1,472 @@
+#editor::backdrop {
+  background: var(--editor-scrim, #28364f66);
+}
+.edit-sounds {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+#editor {
+  width: calc(100vw - 32px);
+  height: calc(100dvh - 32px);
+  max-height: none;
+  overflow: hidden;
+  font-size: 14px;
+}
+#editor[open] {
+  display: flex;
+  flex-direction: column;
+}
+#editor :focus-visible {
+  outline-offset: -2px;
+}
+#editor button {
+  white-space: nowrap;
+}
+.edit-header,
+.edit-actions,
+.edit-transport,
+.edit-toolbar,
+.edit-switch,
+.edit-tabs,
+#edit-tools,
+.edit-property-head,
+.edit-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.edit-header,
+.edit-switch,
+.edit-property-head {
+  justify-content: space-between;
+}
+.edit-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.edit-title-wrap {
+  min-width: 0;
+}
+#edit-title {
+  font-size: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#edit-info,
+#edit-audio,
+#edit-status,
+#edit-beat {
+  color: var(--quiet);
+  font-size: 13px;
+}
+#edit-info {
+  margin-top: 4px;
+}
+.edit-actions {
+  gap: 5px;
+}
+.edit-body {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(340px, 36%) minmax(0, 1fr);
+}
+.edit-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+}
+.edit-switch {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.edit-tabs {
+  padding: 3px;
+  background: var(--surface-hover);
+  border-radius: 9px;
+  gap: 2px;
+}
+.edit-tabs button {
+  padding: 6px 11px;
+  border-radius: 7px;
+  color: var(--muted);
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+.edit-tabs [aria-pressed='true'] {
+  background: var(--panel);
+  box-shadow: 0 1px 3px #20345624;
+  color: var(--accent);
+}
+#edit-score {
+  position: relative;
+  overflow: auto;
+  flex: 1;
+  cursor: crosshair;
+}
+#edit-layout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+#edit-layout .button,
+#edit-row-beats {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: inherit;
+}
+#edit-row-beats {
+  width: 68px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#edit-break {
+  margin-left: auto;
+}
+#edit-pages canvas {
+  position: sticky;
+  top: 0;
+  display: block;
+}
+#edit-head {
+  pointer-events: none;
+  position: absolute;
+  width: 2px;
+  background: var(--accent);
+  z-index: 1;
+}
+#edit-head::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -5px;
+  border: 6px solid transparent;
+  border-top: 8px solid var(--accent);
+}
+#edit-source {
+  width: 100%;
+  flex: 1;
+  resize: none;
+  border: 0;
+  padding: 15px;
+  font:
+    15px/24px Consolas,
+    monospace;
+  color: var(--ink);
+  background: var(--field);
+}
+#edit-source::selection {
+  background: var(--accent);
+  color: var(--panel);
+}
+.edit-right {
+  min-width: 0;
+  min-height: 0;
+  padding: 20px;
+  background: var(--field);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.edit-right > * {
+  flex-shrink: 0;
+}
+#editor select,
+.edit-setting input {
+  width: auto;
+  min-height: 34px;
+  padding: 5px 9px;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+#edit-clock,
+#edit-position,
+#edit-beat {
+  font-variant-numeric: tabular-nums;
+}
+#edit-clock {
+  font:
+    600 15px Consolas,
+    monospace;
+}
+#edit-audio {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 38%;
+}
+#edit-wave,
+#edit-lane-wrap,
+.edit-properties {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+#edit-wave {
+  cursor: pointer;
+  height: clamp(54px, 9vh, 104px);
+  width: 100%;
+}
+.edit-toolbar {
+  margin-top: 6px;
+  gap: 18px;
+}
+.edit-toolbar strong {
+  margin-right: auto;
+}
+.edit-toolbar label {
+  color: var(--muted);
+  gap: 6px;
+  font-size: 13px;
+}
+#edit-zoom {
+  width: 100px;
+  accent-color: var(--accent);
+}
+#edit-lane-wrap {
+  flex: 1 0 190px;
+  max-height: 380px;
+  display: flex;
+  flex-direction: column;
+}
+#edit-lane {
+  min-height: 0;
+  width: 100%;
+  flex: 1;
+  cursor: crosshair;
+  touch-action: none;
+}
+#edit-scroll {
+  width: 100%;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  min-height: 15px;
+  scrollbar-color: var(--line) var(--surface-hover);
+}
+#edit-scroll div {
+  height: 1px;
+}
+#edit-tools {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#edit-tools button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--panel);
+  font-size: 13px;
+}
+#edit-tools button:hover {
+  border-color: var(--muted);
+}
+#edit-tools button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-light);
+  color: var(--accent);
+}
+#edit-tools i {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #192a3a80;
+  border-radius: 99px;
+}
+#edit-tools [data-note='3'] i,
+#edit-tools [data-note='4'] i {
+  width: 16px;
+  height: 16px;
+}
+#edit-tools [data-note='5'] i,
+#edit-tools [data-note='6'] i {
+  width: 19px;
+}
+#edit-tools [data-note='6'] i {
+  height: 16px;
+}
+#edit-tools kbd {
+  font:
+    12px Consolas,
+    monospace;
+  color: var(--quiet);
+}
+.edit-properties {
+  padding: 16px;
+}
+.edit-property-head {
+  margin-bottom: 12px;
+}
+#edit-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 12px;
+}
+#edit-controls[inert] {
+  opacity: 0.5;
+}
+.edit-setting {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.edit-setting label {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.edit-setting input {
+  width: 40px;
+  flex: 1;
+  min-width: 0;
+}
+.edit-setting button,
+#edit-menu > button {
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--field);
+  padding: 6px 9px;
+  border-radius: 7px;
+  font: inherit;
+  min-height: 34px;
+}
+.edit-setting button:hover,
+#edit-menu > button:hover {
+  background: var(--surface-hover);
+}
+.edit-setting .edit-toggle {
+  width: 100%;
+}
+.edit-setting .active {
+  background: var(--accent-light);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+#edit-status {
+  line-height: 1.6;
+}
+#edit-status.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+#edit-menu {
+  background: var(--panel);
+  z-index: 2;
+  margin: 0;
+  position: fixed;
+  inset: auto;
+  width: 244px;
+  max-width: 96vw;
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 36px #23324830;
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 1050px) {
+  .edit-right {
+    padding: 12px;
+    gap: 10px;
+  }
+  .edit-toolbar {
+    gap: 10px;
+  }
+  .edit-transport {
+    flex-wrap: wrap;
+  }
+  #edit-audio {
+    max-width: 100%;
+  }
+  #edit-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 781px) and (max-height: 780px) {
+  .edit-right {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+  #edit-lane-wrap {
+    flex-basis: 158px;
+  }
+}
+@media (max-width: 780px) {
+  #editor {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .edit-header {
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #edit-title {
+    font-size: 15px;
+  }
+  .edit-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #editor .button {
+    font-size: 13px;
+    min-height: 32px;
+    padding: 5px 8px;
+  }
+  .edit-body {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .edit-left {
+    flex: 0 0 35dvh;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .edit-switch {
+    padding: 4px 10px;
+  }
+  .edit-right {
+    flex: none;
+    overflow: visible;
+  }
+  .edit-toolbar strong {
+    font-size: 12px;
+  }
+  #edit-zoom {
+    width: 65px;
+  }
+  #edit-clock {
+    font-size: 12px;
+  }
+  .chart-list .button {
+    padding: 4px;
+  }
+}

@@ -1,5 +1,5 @@
 /** Independent beat-based Donscore layout. SCROLL is annotated, spacing stays in beats. */
-export function layoutDonscore(course, initialBpm) {
+export function layoutDonscore(course, initialBpm, barsPerRow = 0) {
   const notes = [],
     markers = [{ beat: 0, label: `BPM ${initialBpm}` }],
     bars = [],
@@ -15,11 +15,15 @@ export function layoutDonscore(course, initialBpm) {
     .split(',')
     .filter(Boolean)
     .map(Number);
+  let lastMeter = '4/4';
   for (let m = 0; m < course.measures.length; m++) {
     const measure = course.measures[m],
       length = (4 * measure.signature[0]) / measure.signature[1],
       slots = measure.data.length || 1;
     let visibleAtStart = barVisible;
+    const meter = measure.displayMeter ?? measure.signature.join('/');
+    if (meter !== lastMeter) markers.push({ beat, label: meter });
+    lastMeter = meter;
     while (
       eventIndex < course.events.length &&
       course.events[eventIndex].measureIndex === m
@@ -35,13 +39,6 @@ export function layoutDonscore(course, initialBpm) {
           break;
         case 'DELAY':
           markers.push({ beat: position, label: `延迟 ${event.value}s` });
-          break;
-        case 'MEASURE':
-          if (m)
-            markers.push({
-              beat: position,
-              label: `${measure.signature.join('/')}`,
-            });
           break;
         case 'GOGOSTART':
           gogoStart = position;
@@ -87,17 +84,33 @@ export function layoutDonscore(course, initialBpm) {
   const rowBeats = Number(course.headers.TTROWBEAT ?? 16);
   const rows = [];
   let start = 0,
+    barIndex = 0,
     breakIndex = 0;
   while (start < beat) {
     while (breakIndex < breaks.length && breaks[breakIndex] <= start + 1e-8)
       breakIndex++;
-    const end = Math.min(
-      beat,
-      start + rowBeats,
-      breaks[breakIndex] ?? Infinity,
-    );
-    rows.push({ start, end, notes: [], markers: [], bars: [], gogo: [] });
+    let limit = start + rowBeats;
+    if (barsPerRow && !course.headers.TTROWBEAT) {
+      while (bars[barIndex]?.beat < start - 1e-8) barIndex++;
+      limit = bars[barIndex + barsPerRow]?.beat ?? beat;
+    }
+    const end = Math.min(beat, limit, breaks[breakIndex] ?? Infinity);
+    rows.push({
+      start,
+      end,
+      manualBreak: start > 0 && Math.abs(start - breaks[breakIndex - 1]) < 1e-7,
+      notes: [],
+      markers: [],
+      bars: [],
+      gogo: [],
+    });
     start = end;
+  }
+  if (barsPerRow || course.headers.TTROWBEAT || breaks.length) {
+    const width = course.headers.TTROWBEAT
+      ? rowBeats
+      : rows.reduce((max, row) => Math.max(max, row.end - row.start), 0);
+    for (const row of rows) row.displayBeats = width;
   }
   // Binary search avoids quadratic filtering on the maximum accepted chart.
   function at(position) {
@@ -126,7 +139,13 @@ export function layoutDonscore(course, initialBpm) {
 export const DRAW_WIDTH = 960,
   DRAW_ROW_HEIGHT = 104,
   ROWS_PER_SEGMENT = 8;
-export function drawDonscore(canvas, rows, palette) {
+export function drawDonscore(
+  canvas,
+  rows,
+  palette,
+  compact = false,
+  currentBar,
+) {
   canvas.width = DRAW_WIDTH;
   canvas.height = rows.length * DRAW_ROW_HEIGHT;
   const ctx = canvas.getContext('2d');
@@ -137,6 +156,18 @@ export function drawDonscore(canvas, rows, palette) {
     48 + ((beat - row.start) / (row.displayBeats ?? row.end - row.start)) * 864;
   rows.forEach((row, i) => {
     const y = i * DRAW_ROW_HEIGHT + 58;
+    const active =
+      currentBar &&
+      currentBar.end > row.start + 1e-7 &&
+      currentBar.beat < row.end - 1e-7;
+    if (active) {
+      const from = x(row, Math.max(row.start, currentBar.beat));
+      const width = x(row, Math.min(row.end, currentBar.end)) - from;
+      ctx.fillStyle = palette.active;
+      ctx.fillRect(from, y - 27, width, 54);
+      ctx.fillStyle = palette.progress;
+      ctx.fillRect(from, y + 24, width, 3);
+    }
     for (const span of row.gogo) {
       ctx.fillStyle = palette.gogo;
       ctx.fillRect(
@@ -146,6 +177,16 @@ export function drawDonscore(canvas, rows, palette) {
           x(row, Math.max(row.start, span[0])),
         36,
       );
+      if (active) {
+        const from = Math.max(row.start, span[0], currentBar.beat);
+        const to = Math.min(row.end, span[1], currentBar.end);
+        if (to > from) {
+          ctx.fillStyle = palette.active;
+          ctx.fillRect(x(row, from), y - 18, x(row, to) - x(row, from), 29);
+          ctx.fillStyle = palette.gogoEdge;
+          ctx.fillRect(x(row, from), y + 11, x(row, to) - x(row, from), 7);
+        }
+      }
     }
     ctx.strokeStyle = palette.line;
     ctx.lineWidth = 1;
@@ -155,8 +196,9 @@ export function drawDonscore(canvas, rows, palette) {
     ctx.moveTo(48, y + 18);
     ctx.lineTo(x(row, row.end), y + 18);
     ctx.stroke();
-    ctx.font = '12px sans-serif';
+    ctx.font = compact ? '18px sans-serif' : '12px sans-serif';
     ctx.fillStyle = palette.muted;
+    if (compact && row.manualBreak) ctx.fillText('↵', 12, y + 6);
     for (const bar of row.bars) {
       const bx = x(row, bar.beat);
       if (bar.visible) {
@@ -165,7 +207,7 @@ export function drawDonscore(canvas, rows, palette) {
         ctx.lineTo(bx, y + 18);
         ctx.stroke();
       }
-      ctx.fillText(String(bar.number), bx + 3, y + 36);
+      ctx.fillText(String(bar.number), bx + 3, y + (compact ? 39 : 36));
     }
     // Divide beats without representing SCROLL as a timing change.
     ctx.setLineDash([2, 5]);
@@ -176,8 +218,17 @@ export function drawDonscore(canvas, rows, palette) {
       ctx.stroke();
     }
     ctx.setLineDash([]);
+    let labelEnd = 0;
     row.markers.forEach((marker, j) => {
       ctx.fillStyle = palette.ink;
+      if (compact) {
+        ctx.font = '18px sans-serif';
+        const left = x(row, marker.beat);
+        if (left < labelEnd) return;
+        ctx.fillText(marker.label, left, i * DRAW_ROW_HEIGHT + 25);
+        labelEnd = left + ctx.measureText(marker.label).width + 8;
+        return;
+      }
       ctx.font = '12px sans-serif';
       ctx.fillText(
         marker.label,

@@ -8,25 +8,8 @@ import {
 } from './tja/donscore.js';
 import { allowPaint, byId, downloadFile, element } from './ui.js';
 
-export const DIFFICULTIES = {
-  Easy: '简单',
-  Normal: '普通',
-  Hard: '困难',
-  Oni: '鬼',
-  Edit: '里鬼',
-};
-
-const palette = {
-  paper: '#ffffff',
-  ink: '#232b37',
-  muted: '#545e6d',
-  don: '#e95742',
-  kat: '#43a9e2',
-  roll: '#e3ad36',
-  balloon: '#ed8e46',
-  gogo: '#fde8d7',
-  line: '#bac4d2',
-};
+import { DIFFICULTIES, palette } from './chart-style.js';
+export { DIFFICULTIES };
 const preview = byId('preview');
 const pages = byId('preview-pages');
 const status = byId('preview-status');
@@ -43,7 +26,7 @@ function portions(rows, length) {
 
 export function openPreview(chart) {
   const { course, document } = chart;
-  const rows = layoutDonscore(course, Number(document.headers.BPM));
+  const rows = layoutDonscore(course, Number(document.headers.BPM), 4);
   active = { chart, rows };
   byId('preview-title').textContent = document.headers.TITLE;
   const stats = course.statistics;

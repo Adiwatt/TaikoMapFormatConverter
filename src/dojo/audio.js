@@ -50,10 +50,12 @@ export async function encodeOgg(buffers, placements, totalSamples) {
   const transfer = channels.flatMap(({ left, right }) =>
     left === right ? [left.buffer] : [left.buffer, right.buffer],
   );
-  const worker = new Worker(new URL('./encode.worker.js', import.meta.url), {
-    type: 'module',
-  });
+  const url = new URL('./encode.worker.js', import.meta.url);
+  // The offline build embeds a self-contained classic worker in a blob URL.
+  const embedded = String(url).startsWith('blob:');
+  let worker;
   try {
+    worker = new Worker(url, { type: embedded ? 'classic' : 'module' });
     return await new Promise((resolve, reject) => {
       worker.onmessage = ({ data }) =>
         data.error ? reject(new Error(data.error)) : resolve(data.bytes);
@@ -66,6 +68,7 @@ export async function encodeOgg(buffers, placements, totalSamples) {
       );
     });
   } finally {
-    worker.terminate();
+    worker?.terminate();
+    if (embedded) URL.revokeObjectURL(url);
   }
 }
