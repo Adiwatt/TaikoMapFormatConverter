@@ -1,6 +1,5 @@
 import { byId, element } from './ui.js';
-import { editorPlayer } from './editor-player.js';
-import { editorSounds } from './editor-sounds.js';
+import { EditorAudioController } from './editor-player.js';
 import { DIFFICULTIES } from './chart-style.js';
 import {
   changeMeter,
@@ -39,7 +38,7 @@ for (const n of [4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192])
     element('option', { value: n, text: '1/' + n, selected: n === 16 }),
   );
 
-export function openEditor(chart, save, matchAudio) {
+export function openEditor(chart, save, matchAudio, createPlayback) {
   const controller = new AbortController(),
     { signal } = controller;
   const on = (node, name, fn, options = {}) =>
@@ -49,7 +48,8 @@ export function openEditor(chart, save, matchAudio) {
     menu = get('menu');
   const lane = get('lane'),
     scroll = get('scroll'),
-    wave = get('wave');
+    wave = get('wave'),
+    body = dialog.querySelector('.edit-body');
   const score = scoreView(signal),
     overview = waveform(wave);
   const showSource = sourceView(source);
@@ -72,12 +72,31 @@ export function openEditor(chart, save, matchAudio) {
     tool = '1',
     drag = null;
   let valid = true,
+    saving = false,
     textMode = false,
     expectedScroll = 0;
-  const player = editorPlayer(get('audio'), (buffer) => {
+  const soundsToggle = get('sounds');
+  soundsToggle.checked = true;
+  soundsToggle.disabled = false;
+  soundsToggle.title = '';
+  const onWaveform = (buffer) => {
     overview.sample(buffer);
     overview.draw(model, beat);
-  });
+  };
+  const callbacks = {
+    onAudioLabel: (text) => {
+      get('audio').textContent = text;
+    },
+    onWaveform,
+    onSoundsState: (available, reason = '') => {
+      if (!available) soundsToggle.checked = false;
+      soundsToggle.disabled = !available;
+      soundsToggle.title = reason;
+    },
+  };
+  const player = createPlayback
+    ? createPlayback(callbacks)
+    : new EditorAudioController(callbacks);
   let previousText = chart.text;
   const undo = [],
     redo = [];
@@ -130,7 +149,6 @@ export function openEditor(chart, save, matchAudio) {
     draw();
   }
   function pause() {
-    if (playing) sounds?.stop();
     get('controls').inert = false;
     get('layout').inert = false;
     playing = false;
@@ -139,8 +157,9 @@ export function openEditor(chart, save, matchAudio) {
     get('play').textContent = '▶ 播放';
   }
   function tick() {
+    if (!playing) return;
+    player.tick();
     const seconds = player.seconds();
-    sounds?.tick(model, seconds, Number(get('rate').value));
     beat = model.beatAt(seconds);
     draw();
     if (seconds >= model.timeAt(model.end)) {
@@ -157,8 +176,7 @@ export function openEditor(chart, save, matchAudio) {
     playing = true;
     get('play').textContent = 'Ⅱ 暂停';
     const start = model.timeAt(beat);
-    sounds?.start(model, start);
-    player.play(start);
+    player.play(model, start, Number(get('rate').value), soundsToggle.checked);
     tick();
   }
   function seek(value, follow = true) {
@@ -179,8 +197,16 @@ export function openEditor(chart, save, matchAudio) {
     if (showText && valid) showSource(model, beat, true, false);
   }
   function historyButtons() {
-    get('undo').disabled = !undo.length;
-    get('redo').disabled = !redo.length;
+    get('undo').disabled = saving || !undo.length;
+    get('redo').disabled = saving || !redo.length;
+  }
+  function setSaving(active) {
+    saving = active;
+    get('save').disabled = active || !valid;
+    get('save').textContent = active ? '保存中…' : '保存修改';
+    get('close').disabled = active;
+    historyButtons();
+    if (body) body.inert = active;
   }
   function remember(stack, text) {
     stack.push({ text, beat });
@@ -208,7 +234,7 @@ export function openEditor(chart, save, matchAudio) {
       ' 连击  ·  ' +
       model.bars.length +
       ' 小节' +
-      (model.text === chart.text ? '' : '  ·  未保存');
+      (model.text === chart.text && !chart.dirty ? '' : '  ·  未保存');
     score.update(model);
     player.load(matchAudio(model.document));
     resize();
@@ -394,10 +420,11 @@ export function openEditor(chart, save, matchAudio) {
       );
       const before = model;
       edit(() => placeNote(model, pos, exists ? '0' : symbol));
-      if (!exists && model !== before) sounds?.preview(symbol);
+      if (!exists && model !== before) player.preview(symbol);
     }
   }
   function close() {
+    if (saving) return;
     if (source.value !== chart.text && !confirm('放弃尚未保存的修改？')) return;
     dialog.close();
   }
@@ -406,16 +433,20 @@ export function openEditor(chart, save, matchAudio) {
   });
   on(dialog, 'cancel', (event) => {
     event.preventDefault();
+    if (saving) return;
     if (!menu.hidden) menu.hidden = true;
     else if (pending) choose(tool);
     else close();
   });
   on(dialog, 'close', () => {
+    saving = false;
     pause();
     controller.abort();
     observer.disconnect();
     player.dispose();
-    sounds?.dispose();
+    if (body) body.inert = false;
+    get('save').textContent = '保存修改';
+    get('close').disabled = false;
     get('pages').replaceChildren();
     get('tools').replaceChildren();
     get('controls').replaceChildren();
@@ -423,39 +454,57 @@ export function openEditor(chart, save, matchAudio) {
     menu.replaceChildren();
     source.value = '';
   });
-  on(get('save'), 'click', () => {
-    if (!valid) return;
-    try {
-      if (model.text !== chart.text)
-        save({
-          text: model.text,
-          document: model.document,
-          course: model.course,
-        });
-    } catch (error) {
-      status(error.message, true);
+  on(get('save'), 'click', async () => {
+    if (!valid || saving) return;
+    pause();
+    if (model.text === chart.text && !chart.dirty) {
+      dialog.close();
       return;
     }
+    setSaving(true);
+    status('正在保存…');
+    try {
+      const pendingSave = save({
+        text: model.text,
+        document: model.document,
+        course: model.course,
+      });
+      if (pendingSave && typeof pendingSave.then === 'function')
+        await pendingSave;
+    } catch (error) {
+      if (signal.aborted) return;
+      setSaving(false);
+      status(
+        typeof error?.message === 'string' && error.message
+          ? error.message
+          : String(error || '保存失败，请重试。'),
+        true,
+      );
+      return;
+    }
+    if (signal.aborted) return;
+    saving = false;
     dialog.close();
   });
   on(get('close'), 'click', close);
   on(get('show-score'), 'click', () => switchView(false));
   on(get('show-text'), 'click', () => switchView(true));
-  on(get('undo'), 'click', () => history(undo, redo));
-  on(get('redo'), 'click', () => history(redo, undo));
+  on(get('undo'), 'click', () => {
+    if (!saving) history(undo, redo);
+  });
+  on(get('redo'), 'click', () => {
+    if (!saving) history(redo, undo);
+  });
   on(get('rewind'), 'click', () => seek(0));
   on(get('play'), 'click', () => {
     if (playing) seek(current());
     else play();
   });
-  function resetSounds() {
-    if (playing) sounds?.start(model, player.seconds());
-    else sounds?.stop();
-  }
-  on(get('sounds'), 'change', resetSounds);
+  on(soundsToggle, 'change', () => {
+    player.setSoundsEnabled(soundsToggle.checked);
+  });
   on(get('rate'), 'change', () => {
     player.setRate(Number(get('rate').value));
-    resetSounds();
   });
   on(get('layout'), 'submit', (e) => {
     e.preventDefault();
@@ -570,6 +619,10 @@ export function openEditor(chart, save, matchAudio) {
   });
   on(get('grid'), 'change', () => seek(current()));
   on(dialog, 'keydown', (e) => {
+    if (saving) {
+      e.preventDefault();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
       get('save').click();
@@ -612,7 +665,9 @@ export function openEditor(chart, save, matchAudio) {
   );
   const observer = new ResizeObserver(resize);
   const draft = parseDraft(chart.text, chart.entry.path);
-  const sounds = editorSounds(get('sounds'));
+  if (body) body.inert = false;
+  get('save').textContent = '保存修改';
+  get('close').disabled = false;
   dialog.showModal();
   get('play').textContent = '▶ 播放';
   get('play').focus();

@@ -3,7 +3,7 @@ import { palette } from './chart-style.js';
 
 // A fresh srcdoc frame per edit session keeps the two applications' styles
 // separate. Only the host's theme tokens and selected draft cross this boundary.
-window.startEditor = (chart, audio, save, close) => {
+window.startEditor = (chart, audio, save, close, createPlayback) => {
   const theme = parent.getComputedStyle(parent.document.documentElement);
   const color = (token) => theme.getPropertyValue('--' + token).trim();
   const root = document.documentElement;
@@ -75,10 +75,13 @@ window.startEditor = (chart, audio, save, close) => {
   for (const button of document.querySelectorAll('.button.primary'))
     button.style.color = color('paper');
   const dialog = document.getElementById('editor');
+  const saveButton = document.getElementById('edit-save');
+  if (saveButton) saveButton.title = chart.saveTitle ?? '应用到当前稿件';
   openEditor(
     chart,
     ({ text }) => save(text),
     () => audio,
+    createPlayback,
   );
   dialog.addEventListener('close', close, { once: true });
 };
