@@ -469,6 +469,7 @@ input:disabled {
   margin-top: 0.5rem;
 }
 select,
+.settings input[type='text'],
 input[type='number'] {
   color: var(--ink);
   border: 1px solid var(--line);

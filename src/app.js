@@ -3,6 +3,7 @@ import {
   batchFile,
   chartPackageExtension,
   exportChart,
+  nameStem,
   packChartBatch,
 } from './formats/export.js';
 import { UPLOAD_LIMITS } from './formats/file-types.js';
@@ -24,6 +25,7 @@ const state = {
   selected: new Set(),
   difficulties: new Set(Object.keys(DIFFICULTIES)),
   targets: { convert: new Set(['tja']), dojo: new Set(['opentaiko']) },
+  exportNames: { convert: '', dojo: '' },
   songs: ['', '', ''],
   conditions: structuredClone(DEFAULT_CONDITIONS),
 };
@@ -40,6 +42,10 @@ const download = byId('download');
 const exportButton = byId('export');
 const exportErrors = byId('export-errors');
 const rank = byId('rank');
+const rankName = byId('rank-name');
+const exportName = byId('export-name');
+const dojoEncoding = byId('dojo-encoding');
+let encodingChosen = false;
 const modeInputs = [...document.querySelectorAll('[name=mode]')];
 const inDojo = () => state.mode === 'dojo';
 const targets = () => state.targets[state.mode];
@@ -50,8 +56,30 @@ const visibleCharts = () =>
     : state.charts.filter(({ course }) =>
         state.difficulties.has(course.difficulty),
       );
-const selectedCharts = (charts = visibleCharts()) =>
-  charts.filter(({ id }) => state.selected.has(id));
+function selectedCharts(charts = visibleCharts()) {
+  // Set iteration keeps the order in which charts were checked.
+  const visible = new Map(charts.map((chart) => [chart.id, chart]));
+  return [...state.selected].map((id) => visible.get(id)).filter(Boolean);
+}
+
+function dojoSongs() {
+  return state.songs.map((id) => state.charts.find((chart) => chart.id === id));
+}
+
+function suggestedName(chart) {
+  const fallback = inDojo() ? '段位导出' : '谱面导出';
+  return nameStem(chart?.document.headers.TITLE || fallback);
+}
+
+function downloadName(filename, firstChart) {
+  const suffix = filename.slice(filename.lastIndexOf('.'));
+  const custom = exportName.value.trim();
+  const stem = custom.toLowerCase().endsWith(suffix)
+    ? custom.slice(0, -suffix.length).trim()
+    : custom;
+  return (stem ? nameStem(stem) : suggestedName(firstChart)) + suffix;
+}
+
 const option = (value, text, disabled = false) =>
   element('option', { value, text, disabled });
 
@@ -273,7 +301,13 @@ function renderConditions() {
 function renderControls() {
   const dojo = inDojo();
   const visible = visibleCharts();
-  const selected = selectedCharts(visible).length;
+  const charts = dojo ? dojoSongs() : selectedCharts(visible);
+  const selected = charts.filter(Boolean).length;
+  rankName.placeholder = rank.selectedOptions[0].text;
+  exportName.placeholder = suggestedName(charts[0]);
+  byId('export-name-hint').textContent = dojo
+    ? '留空使用曲 1 的标题，扩展名自动添加。'
+    : '留空使用首张已选谱面的标题，扩展名自动添加。';
   const chosen = targets();
   const selectAll = byId('select-all');
   byId('selection-toolbar').hidden = dojo || !state.charts.length;
@@ -301,13 +335,10 @@ function renderControls() {
   let ready = !!chosen.size;
   if (!ready) hint = '请选择至少一种导出格式。';
   if (dojo) {
-    const songs = state.songs.map((id) =>
-      state.charts.find((chart) => chart.id === id),
-    );
-    if (songs.some((song) => !song)) {
+    if (charts.some((song) => !song)) {
       ready = false;
       hint = '请从已导入的谱面中选定曲 1、曲 2 和曲 3。';
-    } else if (songs.some((song) => !song.audio)) {
+    } else if (charts.some((song) => !song.audio)) {
       ready = false;
       hint = '请为缺少音源的曲目添加对应文件。';
     } else if (
@@ -428,6 +459,7 @@ modeInputs.forEach((input) =>
   input.addEventListener('change', () => {
     if (!input.checked) return;
     state.mode = input.value;
+    exportName.value = state.exportNames[state.mode];
     clearExport();
     renderUpload();
     renderLibrary();
@@ -445,6 +477,10 @@ byId('clear-files').addEventListener('click', () => {
   state.selected.clear();
   state.difficulties = new Set(Object.keys(DIFFICULTIES));
   state.songs.fill('');
+  state.exportNames = { convert: '', dojo: '' };
+  exportName.value = '';
+  rankName.value = '';
+  if (!encodingChosen) dojoEncoding.value = 'shift_jis';
   clearExport();
   renderUpload();
   renderLibrary();
@@ -541,8 +577,25 @@ byId('difficulties').addEventListener('change', ({ target }) => {
   renderChartList();
   renderControls();
 });
-for (const id of ['rank', 'chart-encoding', 'dojo-encoding'])
-  byId(id).addEventListener('change', clearExport);
+rank.addEventListener('change', () => {
+  clearExport();
+  renderControls();
+});
+rankName.addEventListener('input', () => {
+  // Custom names can contain characters outside Shift-JIS.
+  if (!encodingChosen)
+    dojoEncoding.value = rankName.value.trim() ? 'utf-8-bom' : 'shift_jis';
+  clearExport();
+});
+dojoEncoding.addEventListener('change', () => {
+  encodingChosen = true;
+  clearExport();
+});
+byId('chart-encoding').addEventListener('change', clearExport);
+exportName.addEventListener('input', () => {
+  state.exportNames[state.mode] = exportName.value;
+  clearExport();
+});
 
 const conditions = byId('condition-list');
 conditions.addEventListener('input', ({ target }) => {
@@ -613,21 +666,20 @@ exportButton.addEventListener('click', async () => {
     const withAudio = !dojo && byId('with-audio').checked;
     const settings = { encoding: byId('chart-encoding').value };
     const jobs = [];
+    const charts = dojo ? dojoSongs() : selectedCharts();
     if (dojo) {
-      const songs = state.songs.map((id) =>
-        state.charts.find((chart) => chart.id === id),
-      );
       const selectedRank = DOJO_RANKS.find(({ id }) => id === rank.value);
+      const label = rankName.value.trim();
       const make = dojoExporter(
-        selectedRank,
-        songs,
+        label ? { ...selectedRank, label, custom: true } : selectedRank,
+        charts,
         { conditions: state.conditions },
-        byId('dojo-encoding').value,
+        dojoEncoding.value,
       );
       for (const key of chosen)
         jobs.push({ label: DOJO_TARGETS[key].label, run: () => make(key) });
     } else {
-      for (const chart of selectedCharts()) {
+      for (const chart of charts) {
         for (const key of chosen)
           jobs.push({
             chart,
@@ -657,7 +709,8 @@ exportButton.addEventListener('click', async () => {
         ? packChartBatch(outputs, chosen, outputCap)
         : batchFile(outputs, dojo ? '段位导出.zip' : '谱面导出.zip');
       download.hidden = false;
-      downloadFile(file, download);
+      const name = downloadName(file.name, charts[0]);
+      downloadFile({ ...file, name }, download);
       if (withAudio) {
         summary += '，已打包为 1 个压缩包';
         if (file.missingAudio)

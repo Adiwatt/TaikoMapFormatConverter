@@ -8,6 +8,8 @@ function field(value) {
   return value.replace(/,/g, '\\,');
 }
 export function generateRank(rank, sources, raw, target = 'opentaiko') {
+  if (/[\r\n]/.test(rank.label) || rank.label.includes('//'))
+    throw Error('段位名不能包含换行或 TJA 注释符号 //。');
   const config = validateConditions(raw);
   // TNDE 4.1's bundled charts demonstrate EXAM1..4, including per-song EXAM4.
   if (target === 'tnde' && config.conditions.length > 4)
@@ -34,9 +36,7 @@ export function generateRank(rank, sources, raw, target = 'opentaiko') {
     return `EXAM${index + 1}:${RANK_METRICS[c.metric].code},${value},${goldValue},${c.direction === 'lte' ? 'l' : 'm'}`;
   };
   const lines = [
-    // Dan menus render TITLE vertically (OpenTaiko also keeps only two chars).
-    // Keep the grade here; the collection name belongs in the subtitle.
-    `TITLE:${field(rank.label)}`,
+    `TITLE:${rank.label}`,
     `BPM:${sources[0].document.headers.BPM}`,
     `WAVE:${sources[0].audioVersionId}.ogg`,
     'OFFSET:0',

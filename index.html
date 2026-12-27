@@ -93,7 +93,13 @@
               <h2 id="settings-title">导出设置</h2>
             </header>
             <div id="dojo-settings" class="settings-group" hidden>
-              <label class="field">段位<select id="rank"></select></label>
+              <label class="field">基础段位<select id="rank"></select></label>
+              <label class="field">自定义段位名（选填）
+                <input id="rank-name" type="text" aria-describedby="rank-name-hint" />
+              </label>
+              <p id="rank-name-hint" class="field-hint">
+                填写后使用自定义名称，保留基础段位编号，不生成段位牌（Plate）。
+              </p>
               <fieldset>
                 <legend>出场顺序</legend>
                 <div id="song-slots" class="song-slots"></div>
@@ -144,6 +150,12 @@
                   添加条件
                 </button>
               </details>
+            </div>
+            <div class="settings-group">
+              <label class="field">导出文件名
+                <input id="export-name" type="text" aria-describedby="export-name-hint" />
+              </label>
+              <p id="export-name-hint" class="field-hint"></p>
             </div>
             <p id="export-hint" class="field-hint export-hint" hidden></p>
             <div class="export-actions">

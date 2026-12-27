@@ -63,11 +63,11 @@ export function generateTaikonautsRank(rank, sources, raw) {
   const dan = {
     title: rank.label,
     danIndex: rank.ordinal - 1,
-    danPlatePath: 'Dan_plate.png',
+    danPlatePath: rank.custom ? '' : 'Dan_plate.png',
     danPanelSidePath: '',
     danTitlePlatePath: '',
     danMiniPlatePath: '',
-    danMiniPlateText: rank.label,
+    danMiniPlateText: rank.custom ? '' : rank.label,
     danSongs: charts.map(
       ({ path, difficulty, genre, branchLock, isHidden }) => ({
         path,

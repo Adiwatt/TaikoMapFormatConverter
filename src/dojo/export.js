@@ -122,7 +122,9 @@ export function dojoExporter(rank, charts, config, encoding) {
       const chart = tjaBytes(tja, encoding);
       files = [
         { name: 'dan.tja', bytes: chart },
-        { name: 'Dan_Plate.png', bytes: await artwork() },
+        ...(rank.custom
+          ? []
+          : [{ name: 'Dan_Plate.png', bytes: await artwork() }]),
         ...(await individualSongs()),
       ];
     } else if (target === 'taikonauts') {
@@ -138,7 +140,9 @@ export function dojoExporter(rank, charts, config, encoding) {
           name: `${folder}/dan.json`,
           bytes: textBytes(JSON.stringify(dan, null, 2) + '\n'),
         },
-        { name: `${folder}/${dan.danPlatePath}`, bytes: await artwork() },
+        ...(dan.danPlatePath
+          ? [{ name: `${folder}/${dan.danPlatePath}`, bytes: await artwork() }]
+          : []),
         ...chartFiles.map(({ path, text }) => ({
           name: `${folder}/${path}`,
           bytes: textBytes(text),
